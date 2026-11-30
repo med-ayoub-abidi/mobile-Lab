@@ -14,6 +14,10 @@
 - `docs/` - Architecture documentation
 - `.github/workflows/` - CI pipelines (at the repository root)
 
+## Documentation
+- [Database description](docs/database.md) - tables, attributes, and relationships
+- [Architecture](docs/architecture.md) - data flow overview
+
 ## Developer Guide
 Read [DEVELOPMENT.md](DEVELOPMENT.md) for the complete developer workflow,
 what DevOps has already configured, and the remaining tasks.

@@ -155,8 +155,8 @@ Then insert a row using the database's **external** connection string from the
 Render dashboard:
 
 ```sql
-INSERT INTO "user" (firstname, lastname, email, password)
-VALUES ('Admin', 'User', 'admin@example.com', '<hashed password>');
+INSERT INTO "user" (full_name, email, password_hash, roles)
+VALUES ('Admin User', 'admin@example.com', '<hashed password>', '["ROLE_USER"]');
 ```
 
 Log in with `POST /auth` using `{"email":"admin@example.com","password":"..."}`
@@ -172,6 +172,6 @@ and send the returned token as `Authorization: Bearer <token>` to `/api` routes.
 - **401 on `/api`** — the `api` firewall requires a JWT. Use `/auth` first.
 - **401 immediately after login** — `config/jwt/` keys changed after a restart;
   log in again, or switch to Secret Files as described above.
-- **500 on `/measurements` on an older database** — the migration
-  `Version20261124000000` creates that table; check the deploy logs to confirm
-  migrations ran.
+- **500 on `/measurements` on an older database** — migrations
+  `Version20261124000000` and `Version20261130000000` create and align that
+  table; check the deploy logs to confirm migrations ran.
