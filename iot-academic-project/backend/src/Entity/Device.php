@@ -5,6 +5,7 @@ namespace App\Entity;
 use Apiplatform\Metadata\ApiResource;
 use App\Repository\DeviceRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Ignore;
 
 #[ORM\Entity(repositoryClass: DeviceRepository::class)]
 #[ORM\Table(name: 'device')]
@@ -24,6 +25,7 @@ class Device
     private ?string $location = null;
 
     #[ORM\Column(length: 64)]
+    #[Ignore]
     private ?string $apiTokenHash = null;
 
     #[ORM\Column(options: ['default' => true])]
