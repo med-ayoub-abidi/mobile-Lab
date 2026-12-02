@@ -2,7 +2,6 @@
 
 namespace App\Entity;
 
-use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use App\Repository\MeasurementRepository;
 use Doctrine\DBAL\Types\Types;
@@ -22,9 +21,10 @@ class Measurement
     #[ORM\Column]
     private ?int $id = null;
 
+    // Envoyer depuis l'ESP32 : "sensor": "/api/sensors/1"
+    // API Platform charge le Sensor existant depuis la base.
     #[ORM\ManyToOne(inversedBy: 'measurements')]
     #[ORM\JoinColumn(name: 'sensor_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
-    #[ApiProperty(readable: false, writable: false)]
     private ?Sensor $sensor = null;
 
     #[ORM\Column(type: Types::FLOAT)]
@@ -58,24 +58,10 @@ class Measurement
         return $this;
     }
 
+    // Lecture seule : affiche l'id du capteur dans les reponses
     public function getSensorId(): ?int
     {
         return $this->sensor?->getId();
-    }
-
-    public function setSensorId(?int $sensorId): static
-    {
-        if ($sensorId === null) {
-            $this->sensor = null;
-
-            return $this;
-        }
-
-        if ($this->sensor?->getId() !== $sensorId) {
-            $this->sensor = (new Sensor())->setId($sensorId);
-        }
-
-        return $this;
     }
 
     public function getValue(): ?float
