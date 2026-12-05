@@ -108,7 +108,10 @@ Production deploys are explicit and reviewed:
    then polls `/health` for up to 20 minutes and fails the workflow if it never
    returns `200`.
 
-One-time setup (admin token required):
+One-time setup (admin token required). Run the branch protection step **after**
+the CI workflows exist on `production` (promote `dev → pre-prod → production`
+first), otherwise the required **Backend CI / Mobile CI / Firmware CI** checks
+will never report and every PR will be blocked:
 
 ```bash
 # 1. Protect the release branch: PR + required CI checks, no direct push

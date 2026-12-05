@@ -272,7 +272,9 @@ Firmware CI compiles the Arduino sketch after copying `secrets.example.h`.
 
 ### Protecting production
 
-Enable the release gate once with an admin GitHub token:
+Enable the release gate once with an admin GitHub token. Do this **after** the
+workflows exist on `production` (promote the CI changes first), otherwise the
+required checks never report and PRs stay blocked:
 
 ```bash
 # PR + required checks + no direct push/force-push on production
