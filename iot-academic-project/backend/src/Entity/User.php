@@ -27,6 +27,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private ?string $email = null;
 
     #[ORM\Column(name: 'password_hash', length: 255)]
+    #[Ignore]
     private ?string $passwordHash = null;
 
     /** @var list<string> */
@@ -56,9 +57,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->devices = new ArrayCollection();
         $this->commands = new ArrayCollection();
     }
-    #[Ignore]
-    private ?string $password = null;
-
     public function getId(): ?int
     {
         return $this->id;
@@ -76,6 +74,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    #[Ignore]
     public function getPassword(): ?string
     {
         return $this->passwordHash;
@@ -88,6 +87,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    #[Ignore]
     public function getPasswordHash(): ?string
     {
         return $this->passwordHash;
