@@ -23,6 +23,31 @@ void main() {
   });
 
   group('AuthApi', () {
+    test('registers a user with the backend user schema', () async {
+      http.Request? captured;
+      final api = AuthApi(
+        baseUrl: Uri.parse('https://example.test'),
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response('{}', 201);
+        }),
+      );
+
+      await api.register(
+        firstName: 'Green',
+        lastName: 'Grower',
+        email: 'grower@example.com',
+        password: 'safe-test-password',
+      );
+
+      expect(captured?.url.path, '/api/users');
+      expect(jsonDecode(captured!.body), {
+        'fullName': 'Green Grower',
+        'email': 'grower@example.com',
+        'password': 'safe-test-password',
+      });
+    });
+
     test('posts credentials and parses the Symfony JWT response', () async {
       http.Request? captured;
       final api = AuthApi(
