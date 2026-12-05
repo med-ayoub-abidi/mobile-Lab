@@ -2,9 +2,9 @@
 
 namespace App\Entity;
 
-use Apiplatform\Metadata\ApiResource;
-use Apiplatform\Metadata\Get;
-use Apiplatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
 use App\Repository\SensorReadingRepository;
 use Doctrine\ORM\Mapping as ORM;
 

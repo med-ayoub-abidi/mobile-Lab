@@ -1,6 +1,7 @@
 # Render Blueprint for the IoT Academic Project.
 # Deploy from the repository root; select the "production" branch in Render.
-# See iot-academic-project/docs/render-deployment.md for the full walkthrough.
+# See the "CI/CD and deployment" section of iot-academic-project/README.md
+# for the deployment and one-time setup walkthrough.
 
 services:
   - type: web
