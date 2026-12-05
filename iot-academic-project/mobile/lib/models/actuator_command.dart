@@ -5,6 +5,7 @@ class ActuatorCommand {
     required this.action,
     required this.status,
     required this.createdAt,
+    this.deviceId,
     this.durationSeconds,
     this.executedAt,
   });
@@ -14,6 +15,7 @@ class ActuatorCommand {
   final String action;
   final String status;
   final DateTime createdAt;
+  final int? deviceId;
   final int? durationSeconds;
   final DateTime? executedAt;
 
@@ -25,6 +27,7 @@ class ActuatorCommand {
     final createdAt = json['createdAt'];
     final duration = json['durationSeconds'];
     final executedAt = json['executedAt'];
+    final deviceId = _readDeviceId(json['device']);
 
     if (id == null ||
         actuator is! String ||
@@ -40,6 +43,7 @@ class ActuatorCommand {
       action: action,
       status: status,
       createdAt: DateTime.parse(createdAt),
+      deviceId: deviceId,
       durationSeconds: duration is num ? duration.toInt() : null,
       executedAt: executedAt is String ? DateTime.parse(executedAt) : null,
     );
@@ -53,5 +57,16 @@ int? _readId(Map<String, dynamic> json) {
 
   final iri = json['@id'];
   if (iri is String) return int.tryParse(iri.split('/').last);
+  return null;
+}
+
+int? _readDeviceId(Object? value) {
+  if (value is int) return value;
+  if (value is String) return int.tryParse(value.split('/').last);
+  if (value is Map<String, dynamic>) {
+    final id = value['id'];
+    if (id is int) return id;
+    if (id is String) return int.tryParse(id);
+  }
   return null;
 }

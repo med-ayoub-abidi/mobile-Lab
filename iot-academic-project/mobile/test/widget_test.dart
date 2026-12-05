@@ -241,6 +241,7 @@ void main() {
               'member': [
                 {
                   'id': 12,
+                  'device': '/api/devices/7',
                   'actuator': 'pump',
                   'action': 'off',
                   'status': 'pending',
@@ -253,6 +254,16 @@ void main() {
         }
         if (request.method == 'POST' && request.url.path == '/api/commands') {
           return http.Response('{}', 201);
+        }
+        if (request.method == 'GET' && request.url.path == '/api/devices') {
+          return http.Response(
+            jsonEncode({
+              'member': [
+                {'id': 7, 'name': 'Main greenhouse', 'isActive': true},
+              ],
+            }),
+            200,
+          );
         }
         return http.Response('Not found', 404);
       });
@@ -271,6 +282,24 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Pending'), findsWidgets);
+      final initialCommandReads = requests
+          .where(
+            (request) =>
+                request.method == 'GET' && request.url.path == '/api/commands',
+          )
+          .length;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(
+        requests
+            .where(
+              (request) =>
+                  request.method == 'GET' &&
+                  request.url.path == '/api/commands',
+            )
+            .length,
+        greaterThan(initialCommandReads),
+      );
 
       await tester.tap(find.byType(DropdownButton<int>));
       await tester.pumpAndSettle();
@@ -293,6 +322,7 @@ void main() {
         (request) => request.method == 'POST',
       );
       expect(jsonDecode(commandRequest.body), {
+        'device': '/api/devices/7',
         'actuator': 'pump',
         'action': 'on',
         'durationSeconds': 120,

@@ -70,10 +70,59 @@ class AuthApi {
     }
     throw const LoginException('The server did not return an access token.');
   }
+
+  Future<void> register({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+  }) async {
+    late final http.Response response;
+    try {
+      response = await _client
+          .post(
+            baseUrl.resolve('/api/users'),
+            headers: const {
+              'Accept': 'application/ld+json, application/json',
+              'Content-Type': 'application/ld+json',
+            },
+            body: jsonEncode({
+              'fullName': '$firstName $lastName',
+              'email': email,
+              'password': password,
+            }),
+          )
+          .timeout(timeout);
+    } on TimeoutException {
+      throw const RegistrationException('The server took too long to respond.');
+    } on SocketException {
+      throw const RegistrationException('Could not connect to the server.');
+    } on http.ClientException {
+      throw const RegistrationException('Could not connect to the server.');
+    }
+
+    if (response.statusCode == 409) {
+      throw const RegistrationException('This email is already registered.');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw RegistrationException(
+        'Unable to create the account (HTTP ${response.statusCode}).',
+      );
+    }
+  }
 }
 
 class LoginException implements Exception {
   const LoginException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class RegistrationException implements Exception {
+  const RegistrationException(this.message);
 
   final String message;
 

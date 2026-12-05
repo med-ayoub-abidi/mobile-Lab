@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/actuator_command.dart';
+import '../models/greenhouse_device.dart';
 import '../services/greenhouse_api.dart';
 
 const _forest = Color(0xFF1F4D3A);
@@ -18,34 +21,81 @@ class _ControlScreenState extends State<ControlScreen> {
   static const _durations = [15, 30, 60, 120, 300];
 
   List<ActuatorCommand> _commands = [];
+  List<GreenhouseDevice> _devices = [];
   final Set<String> _pendingActuators = {};
   int _pumpDuration = 60;
   Object? _loadError;
   bool _isLoading = true;
+  bool _isRefreshing = false;
+  Timer? _statusTimer;
 
   @override
   void initState() {
     super.initState();
-    _loadCommands();
+    _loadData();
+    _statusTimer = Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => _refreshCommandStatus(),
+    );
   }
 
-  Future<void> _loadCommands() async {
+  @override
+  void dispose() {
+    _statusTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadCommands({bool showLoading = true}) async {
+    if (_isRefreshing) return;
+    _isRefreshing = true;
     try {
       final commands = await widget.api.fetchCommands();
       if (!mounted) return;
       setState(() {
         _commands = commands;
         _loadError = null;
+        if (showLoading) _isLoading = false;
       });
     } catch (error) {
       if (mounted) setState(() => _loadError = error);
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      _isRefreshing = false;
+      if (mounted && showLoading) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _submitCommand(String actuator, String action) async {
-    if (_pendingActuators.contains(actuator)) return;
+  Future<void> _refreshCommandStatus() => _loadCommands(showLoading: false);
+
+  Future<void> _loadData() async {
+    try {
+      final results = await Future.wait([
+        widget.api.fetchCommands(),
+        widget.api.fetchDevices(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _commands = results[0] as List<ActuatorCommand>;
+        _devices = results[1] as List<GreenhouseDevice>;
+        _loadError = null;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loadError = error;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _submitCommand(
+    int deviceId,
+    String actuator,
+    String action,
+  ) async {
+    final pendingKey = '$deviceId:$actuator';
+    if (_pendingActuators.contains(pendingKey)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -69,9 +119,10 @@ class _ControlScreenState extends State<ControlScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    setState(() => _pendingActuators.add(actuator));
+    setState(() => _pendingActuators.add(pendingKey));
     try {
       await widget.api.sendCommand(
+        deviceId: deviceId,
         actuator: actuator,
         action: action,
         durationSeconds: actuator == 'pump' && action == 'on'
@@ -96,14 +147,15 @@ class _ControlScreenState extends State<ControlScreen> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _pendingActuators.remove(actuator));
+      if (mounted) setState(() => _pendingActuators.remove(pendingKey));
     }
   }
 
-  ActuatorCommand? _latestCommand(String actuator) {
+  ActuatorCommand? _latestCommand(int deviceId, String actuator) {
     ActuatorCommand? latest;
     for (final command in _commands) {
       if (command.actuator != actuator) continue;
+      if (command.deviceId != deviceId) continue;
       if (latest == null || command.createdAt.isAfter(latest.createdAt)) {
         latest = command;
       }
@@ -114,9 +166,12 @@ class _ControlScreenState extends State<ControlScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final availableDevices = _devices
+        .where((device) => device.isActive != false)
+        .toList();
     return RefreshIndicator(
       color: colors.primary,
-      onRefresh: _loadCommands,
+      onRefresh: _loadData,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         children: [
@@ -140,6 +195,17 @@ class _ControlScreenState extends State<ControlScreen> {
           ),
           const SizedBox(height: 18),
           _CommandNotice(),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.sync_rounded, size: 14, color: colors.primary),
+              const SizedBox(width: 6),
+              Text(
+                'Live status refresh every 3 seconds',
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
+              ),
+            ],
+          ),
           if (_loadError != null) ...[
             const SizedBox(height: 12),
             _InlineError(
@@ -148,40 +214,25 @@ class _ControlScreenState extends State<ControlScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          _ActuatorControlCard(
-            actuator: 'pump',
-            title: 'Irrigation pump',
-            subtitle: 'Water your plants',
-            icon: Icons.water_drop_rounded,
-            latestCommand: _latestCommand('pump'),
-            isPending: _pendingActuators.contains('pump'),
-            durationSeconds: _pumpDuration,
-            durations: _durations,
-            onDurationChanged: (value) {
-              if (value != null) setState(() => _pumpDuration = value);
-            },
-            onCommand: (action) => _submitCommand('pump', action),
-          ),
-          const SizedBox(height: 11),
-          _ActuatorControlCard(
-            actuator: 'fan',
-            title: 'Ventilation fan',
-            subtitle: 'Air circulation',
-            icon: Icons.air_rounded,
-            latestCommand: _latestCommand('fan'),
-            isPending: _pendingActuators.contains('fan'),
-            onCommand: (action) => _submitCommand('fan', action),
-          ),
-          const SizedBox(height: 11),
-          _ActuatorControlCard(
-            actuator: 'led',
-            title: 'Grow light',
-            subtitle: 'Supplemental lighting',
-            icon: Icons.wb_sunny_outlined,
-            latestCommand: _latestCommand('led'),
-            isPending: _pendingActuators.contains('led'),
-            onCommand: (action) => _submitCommand('led', action),
-          ),
+          if (availableDevices.isEmpty)
+            const _NoDevices()
+          else
+            for (final device in availableDevices) ...[
+              _DeviceControlGroup(
+                device: device,
+                pumpDuration: _pumpDuration,
+                durations: _durations,
+                latestCommand: _latestCommand,
+                isPending: (actuator) =>
+                    _pendingActuators.contains('${device.id}:$actuator'),
+                onDurationChanged: (value) {
+                  if (value != null) setState(() => _pumpDuration = value);
+                },
+                onCommand: (actuator, action) =>
+                    _submitCommand(device.id, actuator, action),
+              ),
+              const SizedBox(height: 12),
+            ],
           const SizedBox(height: 24),
           Row(
             children: [
@@ -220,6 +271,125 @@ class _ControlScreenState extends State<ControlScreen> {
     final commands = [..._commands]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return commands.take(8).toList();
+  }
+}
+
+class _DeviceControlGroup extends StatelessWidget {
+  const _DeviceControlGroup({
+    required this.device,
+    required this.pumpDuration,
+    required this.durations,
+    required this.latestCommand,
+    required this.isPending,
+    required this.onDurationChanged,
+    required this.onCommand,
+  });
+
+  final GreenhouseDevice device;
+  final int pumpDuration;
+  final List<int> durations;
+  final ActuatorCommand? Function(int deviceId, String actuator) latestCommand;
+  final bool Function(String actuator) isPending;
+  final ValueChanged<int?> onDurationChanged;
+  final void Function(String actuator, String action) onCommand;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final enabled = device.isActive != false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.router_rounded, color: colors.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                device.name,
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              enabled ? 'Available' : 'Disabled',
+              style: TextStyle(
+                color: enabled ? colors.primary : colors.error,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        if (device.location != null) ...[
+          const SizedBox(height: 3),
+          Text(
+            device.location!,
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
+          ),
+        ],
+        const SizedBox(height: 9),
+        _ActuatorControlCard(
+          actuator: 'pump',
+          title: 'Irrigation pump',
+          subtitle: 'Water your plants',
+          icon: Icons.water_drop_rounded,
+          latestCommand: latestCommand(device.id, 'pump'),
+          isPending: !enabled || isPending('pump'),
+          durationSeconds: pumpDuration,
+          durations: durations,
+          onDurationChanged: enabled ? onDurationChanged : null,
+          onCommand: (action) => onCommand('pump', action),
+        ),
+        const SizedBox(height: 9),
+        _ActuatorControlCard(
+          actuator: 'fan',
+          title: 'Ventilation fan',
+          subtitle: 'Air circulation',
+          icon: Icons.air_rounded,
+          latestCommand: latestCommand(device.id, 'fan'),
+          isPending: !enabled || isPending('fan'),
+          onCommand: (action) => onCommand('fan', action),
+        ),
+        const SizedBox(height: 9),
+        _ActuatorControlCard(
+          actuator: 'led',
+          title: 'Grow light',
+          subtitle: 'Supplemental lighting',
+          icon: Icons.wb_sunny_outlined,
+          latestCommand: latestCommand(device.id, 'led'),
+          isPending: !enabled || isPending('led'),
+          onCommand: (action) => onCommand('led', action),
+        ),
+      ],
+    );
+  }
+}
+
+class _NoDevices extends StatelessWidget {
+  const _NoDevices();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        'No devices are available for this account. Register a device in the backend to enable controls.',
+        style: TextStyle(
+          color: colors.onSurfaceVariant,
+          fontSize: 12,
+          height: 1.4,
+        ),
+      ),
+    );
   }
 }
 

@@ -50,11 +50,13 @@ class GreenhouseApi {
   }
 
   Future<void> sendCommand({
+    int? deviceId,
     required String actuator,
     required String action,
     int? durationSeconds,
   }) async {
     final payload = <String, Object>{
+      if (deviceId != null) 'device': '/api/devices/$deviceId',
       'actuator': actuator,
       'action': action,
       'durationSeconds': ?durationSeconds,
