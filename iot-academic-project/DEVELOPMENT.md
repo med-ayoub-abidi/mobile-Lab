@@ -26,11 +26,12 @@ to work on the IoT academic project.
 - Fixed the PostgreSQL 18 data volume path (`/var/lib/postgresql`).
 - Added `backend/.env` with `APP_ENV`, `APP_SECRET`, `DEFAULT_URI`, and
   `DATABASE_URL`.
-- Added a minimal ESP32 PlatformIO project in `firmware/`.
-- Added CI workflows in the repository root `.github/workflows/`:
-  - `backend-ci.yml`
-  - `mobile-ci.yml`
-  - `firmware-ci.yml`
+- Added the ESP32 Arduino project in `hardware/` with `secrets.example.h`.
+- Added CI/CD workflows in the repository root `.github/workflows/`:
+  - `backend-ci.yml` — runs PHPStan and PHPUnit as required checks.
+  - `flutter-ci.yml` — `flutter pub get`, `analyze`, `test`.
+  - `firmware-ci.yml` — compiles the ESP32 sketch with Arduino CLI.
+  - `deploy-production.yml` — approved Render deploy for `production`.
 - Updated all workflow paths to use `iot-academic-project/...`.
 - Verified that both containers start and that Symfony responds on port `8080`.
 - Pushed the scaffold to GitHub:
@@ -39,11 +40,17 @@ to work on the IoT academic project.
 - Added a Render Blueprint (`render.yaml` at the repository root) that deploys
   the Docker backend and a managed PostgreSQL 18 database. See
   [docs/render-deployment.md](docs/render-deployment.md).
+- Production deploys are gated: Render auto-deploy is disabled, and the
+  `production` GitHub Environment must be approved before the deploy hook runs.
+- Added scripts to enable the branch protection and CD environment:
+  `.github/scripts/branch-protection.sh` and
+  `.github/scripts/setup-production-environment.sh`.
 
 ### Not done yet (DevOps backlog)
 
-- Branch protection on `main`.
-- Verify the first Render deployment (Blueprint is ready).
+- Run the branch protection and CD environment scripts with an admin token
+  (the scripts are ready, but repository settings are remote).
+- Verify the first gated Render deployment.
 - Real Terraform infrastructure.
 - Database backups and restore tests.
 - Monitoring, logging, and uptime alerts.
@@ -187,34 +194,40 @@ production.
 
 ## 5. Mobile development (Flutter)
 
-The `mobile/` folder is currently empty except for `.gitkeep`. Initialize the
-Flutter application once:
+The Flutter application lives in `mobile/`. Run it with:
 
 ```bash
 cd mobile
-flutter create .
 flutter pub get
 flutter run
 ```
 
-Then commit the generated project files (but not `build/`).
+Commit the generated project files (but not `build/`).
 
-The mobile CI workflow runs `flutter pub get`, `flutter analyze`, `flutter test`,
-and `flutter build apk --debug` when files under `iot-academic-project/mobile/`
-change.
+The `flutter-ci.yml` workflow runs `flutter pub get`, `flutter analyze`, and
+`flutter test` when files under `iot-academic-project/mobile/` change.
 
 ## 6. Firmware development (ESP32)
 
-The `firmware/` folder contains a minimal PlatformIO project:
+The `hardware/` folder contains the Arduino sketch (`hardware.ino`) compiled with
+Arduino CLI / the Arduino IDE:
 
 ```bash
-cd firmware
-pio run
-pio run -t upload
-pio device monitor
+# One-time: install the ESP32 core and libraries
+arduino-cli core install esp32:esp32
+arduino-cli lib install "ArduinoJson" "DHT sensor library" \
+  "Adafruit Unified Sensor" "BH1750"
+
+# Local build
+cp hardware/secrets.example.h hardware/secrets.h   # then fill in Wi-Fi/API
+arduino-cli compile --fqbn esp32:esp32:esp32 hardware
+arduino-cli upload -p /dev/ttyUSB0 --fqbn esp32:esp32:esp32 hardware
+arduino-cli monitor -p /dev/ttyUSB0 -c baudrate=115200
 ```
 
-The firmware should send sensor data to the Symfony API using HTTP POST.
+`hardware/secrets.h` is git-ignored. `secrets.example.h` is committed so CI can
+compile without real credentials. The firmware sends sensor data to
+`POST /api/measurements` on the Symfony API.
 
 ## 7. Git workflow
 
@@ -241,17 +254,42 @@ Rules:
 - Do not run `setup_devops.sh` inside this project. It is the scaffolding script
   and would create another nested `iot-academic-project/` directory.
 
-## 8. CI (GitHub Actions)
+## 8. CI/CD (GitHub Actions)
 
 Workflows are in the repository root `.github/workflows/`:
 
 - `backend-ci.yml` triggers on `iot-academic-project/backend/**`
-- `mobile-ci.yml` triggers on `iot-academic-project/mobile/**`
-- `firmware-ci.yml` triggers on `iot-academic-project/firmware/**`
+  (job check name: **Backend CI**)
+- `flutter-ci.yml` triggers on `iot-academic-project/mobile/**`
+  (job check name: **Mobile CI**)
+- `firmware-ci.yml` triggers on `iot-academic-project/hardware/**`
+  (job check name: **Firmware CI**)
+- `deploy-production.yml` triggers on pushes to `production`
 
-Backend CI runs Composer install and, when installed, PHPStan and PHPUnit.
-Firmware CI compiles the PlatformIO project. Mobile CI requires the Flutter
-project to exist first.
+Backend CI runs Composer install, PHPStan (`phpstan.neon`) and PHPUnit
+(`phpunit.xml.dist`). Both are required and fail the build if they break.
+Firmware CI compiles the Arduino sketch after copying `secrets.example.h`.
+
+### Protecting production
+
+Enable the release gate once with an admin GitHub token:
+
+```bash
+# PR + required checks + no direct push/force-push on production
+./.github/scripts/branch-protection.sh
+
+# Create the "production" Environment with an approval reviewer and store the
+# Render deploy hook as an environment secret
+RENDER_DEPLOY_HOOK_URL='https://api.render.com/deploy/srv-...' \
+REVIEWER_LOGIN='your-github-login' \
+./.github/scripts/setup-production-environment.sh
+```
+
+Then `production` changes flow through PRs: `dev → pre-prod → production`.
+When the PR merges, `deploy-production.yml` waits for approval in the
+`production` Environment, calls the Render deploy hook, and polls
+`/health` until it returns `200`. Render auto-deploy is disabled in
+`render.yaml`.
 
 ## 9. Secrets and configuration
 

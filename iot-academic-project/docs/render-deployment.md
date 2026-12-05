@@ -33,8 +33,12 @@ feature branches  ->  dev  ->  pre-prod  ->  production  ->  Render
 
 - **Never commit or push directly to `production`.**
 - Promote code with PRs: `dev → pre-prod`, then `pre-prod → production`.
-- `render.yaml` sets `branch: production`, so commits on `dev` or `pre-prod`
-  never trigger a production deploy.
+- Protect `production` with `.github/scripts/branch-protection.sh`, so the PR
+  needs one review plus the **Backend CI**, **Mobile CI**, and **Firmware CI**
+  checks, and force-pushes/deletions are blocked.
+- `render.yaml` sets `branch: production` and `autoDeploy: false`, so commits on
+  `dev` or `pre-prod` never deploy, and a `production` push only deploys after
+  the CD workflow is approved.
 - Tag every release, for example `v1.0.0`, so you know what is live.
 
 ## Deploy steps
@@ -90,6 +94,35 @@ in this repository). `render.yaml` must exist at the repo root on that branch.
    curl -I https://iot-academic-backend.onrender.com/
    # 404 is expected: no root route is defined yet.
    ```
+
+## Continuous delivery (CD)
+
+Production deploys are explicit and reviewed:
+
+1. `render.yaml` has `autoDeploy: false`, so pushing to `production` does **not**
+   deploy by itself.
+2. A merge to `production` triggers `.github/workflows/deploy-production.yml`.
+3. The `deploy` job targets the **`production` GitHub Environment**. If the
+   environment has required reviewers, the job pauses until one of them approves.
+4. The job calls the Render **deploy hook** (`RENDER_DEPLOY_HOOK_URL` secret),
+   then polls `/health` for up to 20 minutes and fails the workflow if it never
+   returns `200`.
+
+One-time setup (admin token required):
+
+```bash
+# 1. Protect the release branch: PR + required CI checks, no direct push
+./.github/scripts/branch-protection.sh
+
+# 2. Create the production Environment, optional approval reviewer, and store
+#    the deploy hook. Copy it from Render: Service > Settings > Deploy Hook.
+RENDER_DEPLOY_HOOK_URL='https://api.render.com/deploy/srv-...' \
+REVIEWER_LOGIN='your-github-login' \
+./.github/scripts/setup-production-environment.sh
+```
+
+Optionally set a repository variable `HEALTH_URL` if the service URL is not
+`https://iot-academic-backend.onrender.com/health`.
 
 ## Environment variables defined by the Blueprint
 
@@ -164,6 +197,10 @@ and send the returned token as `Authorization: Bearer <token>` to `/api` routes.
 
 ## Troubleshooting
 
+- **CD workflow fails with "Missing secret RENDER_DEPLOY_HOOK_URL"** — add it
+  to the `production` GitHub Environment, not to the repository secrets.
+- **CD job is waiting forever** — the `production` Environment has required
+  reviewers; approve the deployment in the GitHub Actions run.
 - **Deploy fails with "Database is not reachable"** — confirm the service and
   database are in the same region and that `DATABASE_URL` points to the
   `iot-academic-db` internal connection string.

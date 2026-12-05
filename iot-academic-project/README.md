@@ -9,7 +9,7 @@
 ## Project Structure
 - `backend/` - Symfony API
 - `mobile/` - Flutter application
-- `firmware/` - ESP32 PlatformIO project
+- `hardware/` - ESP32 Arduino project
 - `infrastructure/` - Terraform (placeholder)
 - `docs/` - Architecture documentation
 - `.github/workflows/` - CI pipelines (at the repository root)
@@ -57,7 +57,13 @@ Override them with the `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`
 environment variables when running Docker Compose. These credentials are for
 local development only.
 
-## CI
+## CI/CD
 GitHub Actions runs the backend, mobile, and firmware pipelines when the matching
-paths under `iot-academic-project/` change. Backend static analysis and tests are
-skipped until PHPStan/PHPUnit are installed in `backend/vendor`.
+paths under `iot-academic-project/` change. Backend CI runs PHPStan and PHPUnit
+as required checks.
+
+Production is deployed by `deploy-production.yml`: it waits for approval on the
+`production` GitHub Environment, triggers the Render deploy hook, then checks
+`/health`. Render auto-deploy is disabled, and `production` can only be updated
+through a reviewed pull request. See
+[DEVELOPMENT.md](DEVELOPMENT.md#8-cicd-github-actions) for the one-time setup.
