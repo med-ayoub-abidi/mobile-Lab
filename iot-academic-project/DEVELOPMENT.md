@@ -189,6 +189,15 @@ Local defaults:
 - Database: `app_db`
 - Host port: `5432`
 
+The app login is `lab@iot.local` / `iot2026`. Demo devices, sensors and commands
+are seeded on the first run. The backend container runs with `APP_ENV=prod` and
+`APP_DEBUG=0` for the final stack; clear the cache after backend code changes:
+
+```bash
+docker compose exec backend php bin/console cache:clear --env=prod
+docker compose exec backend chown -R www-data:www-data var
+```
+
 These credentials are for local development only. Do not reuse them in
 production.
 
@@ -228,6 +237,18 @@ arduino-cli monitor -p /dev/ttyUSB0 -c baudrate=115200
 `hardware/secrets.h` is git-ignored. `secrets.example.h` is committed so CI can
 compile without real credentials. The firmware sends sensor data to
 `POST /api/measurements` on the Symfony API.
+The firmware sends sensor data to the Symfony API using HTTP POST:
+
+```bash
+curl -X POST http://localhost:8080/api/readings \
+  -H 'Content-Type: application/json' \
+  -d '{"deviceToken":"esp32-lab-1","sensor":"temperature","value":24.6}'
+```
+
+Demo device tokens are `esp32-lab-1`, `esp32-serre` and `esp32-archive`.
+The `sensor` field accepts an id or a type (`temperature`, `humidity`, ...).
+A successful POST returns `201` and updates the device `lastSeenAt`.
+`GET /api/sensor_readings` is protected by the Flutter JWT.
 
 ## 7. Git workflow
 
