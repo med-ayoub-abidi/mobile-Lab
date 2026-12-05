@@ -6,13 +6,18 @@ services:
   - type: web
     name: iot-academic-backend
     runtime: docker
-    # Only commits on production trigger deploys. No dev/pre-prod deploys.
+    # Deploy source branch. Automatic deploys are disabled below, so a commit
+    # here only reaches production after the approved CD workflow runs.
     branch: production
     region: oregon
     plan: free
+    # Deploys are triggered by .github/workflows/deploy-production.yml through a
+    # Render deploy hook after the "production" GitHub Environment is approved.
+    # Push-to-deploy is disabled so no code reaches production without that gate.
+    autoDeploy: false
     dockerfilePath: ./iot-academic-project/backend/Dockerfile
     dockerContext: ./iot-academic-project/backend
-
+    healthCheckPath: /health
     envVars:
       - key: APP_ENV
         value: prod
