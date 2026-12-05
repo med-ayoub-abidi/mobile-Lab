@@ -4,6 +4,7 @@ namespace App\Event\Listener;
 
 use App\Entity\User;
 use Doctrine\Persistence\Event\LifecycleEventArgs;
+use Doctrine\Persistence\ObjectManager;
 
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -13,7 +14,10 @@ class UserListener
         private readonly UserPasswordHasherInterface $passwordEncoder)
     {}
 
-    public function prePersist(LifecycleEventArgs $args)
+    /**
+     * @param LifecycleEventArgs<ObjectManager> $args
+     */
+    public function prePersist(LifecycleEventArgs $args): void
     {
         $user = $args->getObject();
         if ($user instanceof User) {
