@@ -20,3 +20,6 @@ backend/var/
 backend/vendor/
 mobile/build/
 firmware/.pio/
+
+# Local hardware secrets (copy secrets.example.h to secrets.h)
+hardware/secrets.h

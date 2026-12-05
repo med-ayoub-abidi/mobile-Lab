@@ -1,23 +1,59 @@
+
 name: Firmware CI (ESP32)
+
 on:
   push:
     paths:
-      - 'iot-academic-project/firmware/**'
+      - 'iot-academic-project/hardware/**'
+      - '.github/workflows/firmware-ci.yml'
+
   pull_request:
     paths:
-      - 'iot-academic-project/firmware/**'
+      - 'iot-academic-project/hardware/**'
+      - '.github/workflows/firmware-ci.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   compile:
+    name: Firmware CI
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install PlatformIO
-        run: pip install platformio
-      - name: Compile ESP32 Firmware
-        run: pio run
-        working-directory: ./iot-academic-project/firmware
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Configure Arduino CLI
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls \
+            https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+      - name: Update Arduino indexes
+        run: arduino-cli core update-index
+
+      - name: Install ESP32 core
+        run: arduino-cli core install esp32:esp32
+
+      - name: Install Arduino libraries
+        run: |
+          arduino-cli lib install "ArduinoJson"
+          arduino-cli lib install "DHT sensor library"
+          arduino-cli lib install "Adafruit Unified Sensor"
+          arduino-cli lib install "BH1750"
+
+      - name: Prepare CI secrets
+        working-directory: iot-academic-project/hardware
+        run: cp secrets.example.h secrets.h
+
+      - name: Compile ESP32 firmware
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32 \
+            iot-academic-project/hardware

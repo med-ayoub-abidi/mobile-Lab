@@ -14,6 +14,10 @@
 #include <BH1750.h>
 #include <time.h>
 
+// Wi-Fi credentials and API endpoint. Copy secrets.example.h to secrets.h and
+// fill in real values locally; CI copies the example file before compiling.
+#include "secrets.h"
+
 // ====== BADDEL KEN EL WIFI ======
 
 
