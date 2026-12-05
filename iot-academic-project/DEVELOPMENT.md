@@ -5,7 +5,7 @@ to work on the IoT academic project.
 
 ## Repository
 
-- GitHub: <https://github.com/Ayoub-27764101/mobile-Lab>
+- GitHub: <https://github.com/med-ayoub-abidi/mobile-Lab>
 - Project folder: `iot-academic-project/`
 - Main branch: `main`
 - Backend: Symfony 7.4 / PHP 8.4
@@ -36,11 +36,14 @@ to work on the IoT academic project.
 - Pushed the scaffold to GitHub:
   - `ac25e9d` - Add IoT academic project scaffold
   - `adad3c7` - Move IoT CI workflows to repository root
+- Added a Render Blueprint (`render.yaml` at the repository root) that deploys
+  the Docker backend and a managed PostgreSQL 18 database. See
+  [docs/render-deployment.md](docs/render-deployment.md).
 
 ### Not done yet (DevOps backlog)
 
 - Branch protection on `main`.
-- Production/staging deployment.
+- Verify the first Render deployment (Blueprint is ready).
 - Real Terraform infrastructure.
 - Database backups and restore tests.
 - Monitoring, logging, and uptime alerts.
@@ -63,7 +66,7 @@ Optional depending on your task:
 ### Clone the repository
 
 ```bash
-git clone https://github.com/Ayoub-27764101/mobile-Lab.git
+git clone https://github.com/med-ayoub-abidi/mobile-Lab.git
 cd mobile-Lab/iot-academic-project
 ```
 
