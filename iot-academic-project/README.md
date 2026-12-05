@@ -53,6 +53,37 @@ Override them with the `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`
 environment variables when running Docker Compose. These credentials are for
 local development only.
 
+## Demo account
+
+The local database is seeded with demo devices, sensors and commands. Log in to
+the Flutter app with:
+
+- Email: `lab@iot.local`
+- Password: `iot2026`
+
+The API base URL defaults to `http://localhost:8080` on web/desktop and
+`http://10.0.2.2:8080` on the Android emulator. Override it with the
+`API_BASE_URL` Dart define or directly in the login screen.
+
+## ESP32 demo tokens
+
+The firmware authenticates with a device token, not with the Flutter JWT:
+
+- `ESP32 Labo 1`: `esp32-lab-1`
+- `ESP32 Serre`: `esp32-serre`
+- `ESP32 Archive`: `esp32-archive`
+
+Post a reading with:
+
+```bash
+curl -X POST http://localhost:8080/api/readings \
+  -H 'Content-Type: application/json' \
+  -d '{"deviceToken":"esp32-lab-1","sensor":"temperature","value":24.6}'
+```
+
+`sensor` accepts either a sensor id or a type such as `temperature` or
+`humidity`. `GET /api/sensor_readings` requires the JWT returned by `POST /auth`.
+
 ## CI
 GitHub Actions runs the backend, mobile, and firmware pipelines when the matching
 paths under `iot-academic-project/` change. Backend static analysis and tests are

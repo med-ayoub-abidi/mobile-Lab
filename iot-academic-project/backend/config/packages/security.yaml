@@ -40,12 +40,12 @@ security:
             jwt: ~
 
     # Note: Only the *first* matching rule is applied
-    #access_control:
-         #{ path: ^/api$, roles: PUBLIC_ACCESS }
-        #{ path: ^/api/docs, roles: PUBLIC_ACCESS }
-        #- { path: ^/auth, roles: PUBLIC_ACCESS }
-        #- { path: ^/api/admin, roles: ROLE_ADMIN }
-        #- { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+    access_control:
+        - { path: ^/api/docs, roles: PUBLIC_ACCESS }
+        - { path: ^/api/errors, roles: PUBLIC_ACCESS }
+        - { path: ^/, methods: [OPTIONS], roles: PUBLIC_ACCESS }
+        - { path: ^/api/readings, methods: [POST], roles: PUBLIC_ACCESS }
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
     security:
