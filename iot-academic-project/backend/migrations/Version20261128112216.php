@@ -11,7 +11,7 @@ final class Version20261128112216 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return '';
+        return 'Create sensor_reading table';
     }
 
     public function up(Schema $schema): void
@@ -21,7 +21,8 @@ final class Version20261128112216 extends AbstractMigration
         $this->addSql('CREATE INDEX IDX_DC037B0BA247991F ON sensor_reading (sensor_id)');
         $this->addSql('ALTER TABLE sensor_reading ADD CONSTRAINT FK_DC037B0B94A4C7D4 FOREIGN KEY (device_id) REFERENCES device (id) NOT DEFERRABLE');
         $this->addSql('ALTER TABLE sensor_reading ADD CONSTRAINT FK_DC037B0BA247991F FOREIGN KEY (sensor_id) REFERENCES sensor (id) NOT DEFERRABLE');
-        $this->addSql('CREATE UNIQUE INDEX UNIQ_IDENTIFIER_EMAIL ON "user" (email)');
+        // The email index was already created by an earlier migration; only create it if missing.
+        $this->addSql('CREATE UNIQUE INDEX IF NOT EXISTS UNIQ_IDENTIFIER_EMAIL ON "user" (email)');
     }
 
     public function down(Schema $schema): void
@@ -29,6 +30,6 @@ final class Version20261128112216 extends AbstractMigration
         $this->addSql('ALTER TABLE sensor_reading DROP CONSTRAINT FK_DC037B0B94A4C7D4');
         $this->addSql('ALTER TABLE sensor_reading DROP CONSTRAINT FK_DC037B0BA247991F');
         $this->addSql('DROP TABLE sensor_reading');
-        $this->addSql('DROP INDEX UNIQ_IDENTIFIER_EMAIL');
+        // UNIQ_IDENTIFIER_EMAIL belongs to an earlier migration, so it is not dropped here.
     }
 }
