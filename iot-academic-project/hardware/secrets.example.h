@@ -8,4 +8,4 @@
 
 // Symfony API endpoint used by POST /api/measurements.
 // Use the host machine's LAN IP when the ESP32 is not running on localhost.
-#define API_URL "http://192.168.1.10:8080/api/measurements"
+#define API_URL ""
