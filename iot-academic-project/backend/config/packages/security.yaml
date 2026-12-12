@@ -45,6 +45,7 @@ security:
         - { path: ^/api/errors, roles: PUBLIC_ACCESS }
         - { path: ^/, methods: [OPTIONS], roles: PUBLIC_ACCESS }
         - { path: ^/api/readings, methods: [POST], roles: PUBLIC_ACCESS }
+        - { path: ^/api/users$, methods: [POST], roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
