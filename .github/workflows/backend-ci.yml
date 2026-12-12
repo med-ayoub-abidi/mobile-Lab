@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   build-and-test:
+    name: Backend CI
     runs-on: ubuntu-latest
     env:
       APP_ENV: test
@@ -43,7 +44,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_pgsql, intl
+          extensions: pdo_pgsql, intl, mbstring, sodium
           tools: composer:v2
           coverage: none
       - name: Validate Composer
@@ -58,10 +59,8 @@ jobs:
           php bin/console lint:container
         working-directory: ./iot-academic-project/backend
       - name: Run Static Analysis (PHPStan)
-        if: ${{ hashFiles('iot-academic-project/backend/vendor/bin/phpstan') != '' }}
-        run: vendor/bin/phpstan analyse
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
         working-directory: ./iot-academic-project/backend
       - name: Run Tests (PHPUnit)
-        if: ${{ hashFiles('iot-academic-project/backend/vendor/bin/phpunit') != '' }}
-        run: vendor/bin/phpunit
+        run: vendor/bin/phpunit --no-coverage
         working-directory: ./iot-academic-project/backend

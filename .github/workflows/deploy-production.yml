@@ -1,0 +1,57 @@
+name: Deploy to Production (CD)
+
+# Production deploys are explicit: this workflow runs after a change lands on the
+# protected "production" branch, waits for approval on the "production" GitHub
+# Environment, triggers the Render deploy hook, then polls the health endpoint.
+# Render's autoDeploy is disabled in render.yaml so this is the only path to prod.
+
+on:
+  push:
+    branches:
+      - production
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://iot-academic-backend.onrender.com
+    timeout-minutes: 30
+    steps:
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "${RENDER_DEPLOY_HOOK_URL}" ]; then
+            echo "::error::Missing secret RENDER_DEPLOY_HOOK_URL on the production environment."
+            exit 1
+          fi
+          curl --fail --silent --show-error --request POST "${RENDER_DEPLOY_HOOK_URL}" > /dev/null
+          echo "Render deploy triggered."
+
+      - name: Wait for the health endpoint
+        env:
+          HEALTH_URL: ${{ vars.HEALTH_URL || 'https://iot-academic-backend.onrender.com/health' }}
+        run: |
+          # The free plan may need to build the image and cold-start; poll up to
+          # 20 minutes before declaring the deploy unhealthy.
+          for attempt in $(seq 1 80); do
+            code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "${HEALTH_URL}" || true)"
+            if [ "${code}" = "200" ]; then
+              echo "Health check passed: ${HEALTH_URL} returned 200."
+              exit 0
+            fi
+            echo "Waiting for deploy (${attempt}/80) - HTTP ${code:-000}"
+            sleep 15
+          done
+          echo "::error::Health check did not return 200 within 20 minutes."
+          exit 1

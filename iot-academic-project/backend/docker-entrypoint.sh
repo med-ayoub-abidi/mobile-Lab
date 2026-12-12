@@ -34,6 +34,7 @@ if [ -f vendor/autoload_runtime.php ]; then
 
     php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
     php bin/console cache:clear --env=prod --no-interaction
+    php bin/console assets:install public --no-interaction
 else
     # Local docker-compose mounts ./backend over /var/www/html, which hides
     # the vendor/ directory baked into the image. Keep Apache up so that

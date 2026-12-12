@@ -1,15 +1,21 @@
 # Render Blueprint for the IoT Academic Project.
 # Deploy from the repository root; select the "production" branch in Render.
-# See iot-academic-project/docs/render-deployment.md for the full walkthrough.
+# See the "CI/CD and deployment" section of iot-academic-project/README.md
+# for the deployment and one-time setup walkthrough.
 
 services:
   - type: web
     name: iot-academic-backend
     runtime: docker
-    # Only commits on production trigger deploys. No dev/pre-prod deploys.
+    # Deploy source branch. Automatic deploys are disabled below, so a commit
+    # here only reaches production after the approved CD workflow runs.
     branch: production
     region: oregon
     plan: free
+    # Deploys are triggered by .github/workflows/deploy-production.yml through a
+    # Render deploy hook after the "production" GitHub Environment is approved.
+    # Push-to-deploy is disabled so no code reaches production without that gate.
+    autoDeploy: false
     dockerfilePath: ./iot-academic-project/backend/Dockerfile
     dockerContext: ./iot-academic-project/backend
     healthCheckPath: /health

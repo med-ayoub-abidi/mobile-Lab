@@ -2,12 +2,14 @@
 
 namespace App\Entity;
 
-use Apiplatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\ApiResource;
 use App\Repository\CommandRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: CommandRepository::class)]
 #[ORM\Table(name: 'command')]
+#[ORM\Index(name: 'IDX_COMMAND_DEVICE', columns: ['device_id'])]
+#[ORM\Index(name: 'IDX_COMMAND_CREATED_BY', columns: ['created_by'])]
 #[ApiResource]
 class Command
 {
@@ -15,6 +17,14 @@ class Command
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    #[ORM\ManyToOne(inversedBy: 'commands')]
+    #[ORM\JoinColumn(name: 'device_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    private ?Device $device = null;
+
+    #[ORM\ManyToOne(inversedBy: 'commands')]
+    #[ORM\JoinColumn(name: 'created_by', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?User $createdBy = null;
 
     #[ORM\Column(length: 30)]
     private ?string $actuator = null;
@@ -43,6 +53,30 @@ class Command
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getDevice(): ?Device
+    {
+        return $this->device;
+    }
+
+    public function setDevice(?Device $device): static
+    {
+        $this->device = $device;
+
+        return $this;
+    }
+
+    public function getCreatedBy(): ?User
+    {
+        return $this->createdBy;
+    }
+
+    public function setCreatedBy(?User $createdBy): static
+    {
+        $this->createdBy = $createdBy;
+
+        return $this;
     }
 
     public function getActuator(): ?string

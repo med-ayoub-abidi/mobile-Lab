@@ -1,122 +1,168 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'core/config/api_config.dart';
+import 'core/theme/app_theme.dart';
+import 'screens/login_screen.dart';
+import 'screens/main_navigation.dart';
+import 'services/auth_api.dart';
+import 'services/greenhouse_api.dart';
+import 'services/session_store.dart';
+
 void main() {
-  runApp(const MyApp());
+  runApp(const GreenhouseApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class GreenhouseApp extends StatefulWidget {
+  const GreenhouseApp({super.key});
 
-  // This widget is the root of your application.
+  @override
+  State<GreenhouseApp> createState() => _GreenhouseAppState();
+}
+
+class _GreenhouseAppState extends State<GreenhouseApp> {
+  late final Uri _baseUrl = _parseBaseUrl(ApiConfig.baseUrl);
+  late final AuthApi _authApi = AuthApi(baseUrl: _baseUrl);
+  final SessionStore _sessionStore = SecureSessionStore();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  String? _accessToken;
+  Object? _sessionError;
+  bool _isRestoring = true;
+  ThemeMode _themeMode = ThemeMode.system;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final token = await _sessionStore.readToken();
+      if (mounted) setState(() => _accessToken = token);
+    } catch (error) {
+      if (mounted) setState(() => _sessionError = error);
+    } finally {
+      if (mounted) setState(() => _isRestoring = false);
+    }
+  }
+
+  Future<void> _signIn(String token) async {
+    await _sessionStore.saveToken(token);
+    if (mounted) setState(() => _accessToken = token);
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await _sessionStore.clear();
+      if (mounted) setState(() => _accessToken = null);
+    } catch (error) {
+      _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('Could not securely clear the session: $error')),
+      );
+    }
+  }
+
+  Uri _parseBaseUrl(String value) {
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        !const {'http', 'https'}.contains(uri.scheme)) {
+      throw FormatException('Invalid API_BASE_URL: $value');
+    }
+    return uri;
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      title: 'Greenhouse',
+      debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: _messengerKey,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: _themeMode,
+      home: _isRestoring
+          ? const Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(color: Color(0xFF1F4D3A)),
+              ),
+            )
+          : _sessionError != null
+          ? _SessionRestoreError(
+              error: _sessionError!,
+              onRetry: () {
+                setState(() {
+                  _sessionError = null;
+                  _isRestoring = true;
+                });
+                _restoreSession();
+              },
+            )
+          : _accessToken == null
+          ? LoginScreen(api: _authApi, onAuthenticated: _signIn)
+          : MainNavigation(
+              api: GreenhouseApi(
+                baseUrl: _baseUrl,
+                accessToken: _accessToken,
+                onUnauthorized: _signOut,
+              ),
+              onSignOut: _signOut,
+              userEmail: _emailFromToken(_accessToken),
+              apiBaseUrl: _baseUrl.toString(),
+              themeMode: _themeMode,
+              onThemeModeChanged: (mode) => setState(() => _themeMode = mode),
+            ),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+String? _emailFromToken(String? token) {
+  if (token == null) return null;
+  final parts = token.split('.');
+  if (parts.length != 3) return null;
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  try {
+    final payload = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    if (payload is! Map<String, dynamic>) return null;
+    for (final claim in ['email', 'username', 'userIdentifier']) {
+      final value = payload[claim];
+      if (value is String && value.trim().isNotEmpty) return value;
+    }
+  } on FormatException {
+    return null;
+  }
+  return null;
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _SessionRestoreError extends StatelessWidget {
+  const _SessionRestoreError({required this.error, required this.onRetry});
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
+  final Object error;
+  final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
+            const Icon(Icons.lock_outline_rounded, size: 36),
+            const SizedBox(height: 12),
+            const Text('Could not restore your secure session.'),
+            const SizedBox(height: 8),
+            Text('$error', textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Try again')),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
+    ),
+  );
 }
